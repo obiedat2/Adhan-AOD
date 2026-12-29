@@ -8,6 +8,7 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.*;
 import android.widget.RemoteViews;
+import android.view.View;
 import java.time.*;
 
 public class PrayerWidget extends AppWidgetProvider {
@@ -60,22 +61,43 @@ public class PrayerWidget extends AppWidgetProvider {
             rv.setOnClickPendingIntent(R.id.widget_root,null);
             rv.setOnClickPendingIntent(R.id.dashboard,null);
         }
+        int root=showWeather?R.id.weather_widget_root:R.id.widget_root;
+        boolean showClock=Weather.prefs(c).getBoolean("show_clock",true);
+        boolean h24=Weather.prefs(c).getBoolean("h24",false);
+        rv.setViewVisibility(R.id.widget_clock,showClock?View.VISIBLE:View.GONE);
+        rv.setCharSequence(R.id.widget_clock,"setFormat12Hour",h24?"HH:mm":"h:mm a");
+        rv.setCharSequence(R.id.widget_clock,"setFormat24Hour",h24?"HH:mm":"h:mm a");
+        rv.setOnClickPendingIntent(R.id.widget_clock,null);
+        int radius=Math.round(5*c.getResources().getDisplayMetrics().density);
+        int[] pad=pixelPadding(System.currentTimeMillis()/60_000,radius,
+            Weather.prefs(c).getBoolean("pixel_shift",true));
+        rv.setViewPadding(root,pad[0],pad[1],pad[2],pad[3]);
         for(int id:ids(c))mgr.updateAppWidget(id,rv);
+    }
+    // 25 distinct, gently shifted positions. Equal opposite padding preserves
+    // size and moves the live clock, all writing and the weather touch target together.
+    static int[] pixelPadding(long epochMinute,int radius,boolean enabled){
+        if(!enabled)return new int[]{0,0,0,0};
+        int index=(int)Math.floorMod(epochMinute*7L,25L);
+        int left=(index%5)*radius/2,top=(index/5)*radius/2;
+        return new int[]{left,top,2*radius-left,2*radius-top};
     }
     static PendingIntent alarm(Context c){return PendingIntent.getBroadcast(c,1,new Intent(c,PrayerWidget.class).setAction(REFRESH),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
     static void schedule(Context c,Timetable t){
         AlarmManager a=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
         if(ids(c).length==0){a.cancel(alarm(c));return;}
-        long now=System.currentTimeMillis(),when=now+15*60_000;
+        long now=System.currentTimeMillis(),when=(now/60_000+1)*60_000;
         if(t!=null){ZonedDateTime current=ZonedDateTime.now(t.zone);Dashboard.Next ad=Dashboard.next(t,current,false),iq=Dashboard.next(t,current,true);
             for(Dashboard.Next n:new Dashboard.Next[]{ad,iq})if(n.at!=null)when=Math.min(when,n.at.toInstant().toEpochMilli()+1000);
             when=Math.min(when,current.toLocalDate().plusDays(1).atStartOfDay(t.zone).toInstant().toEpochMilli()+1000);
         }
-        a.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,Math.max(now+60_000,when),alarm(c));
+        // Request the next minute without waking the sleeping device or
+        // requesting exact-alarm access. Doze/LockStar may defer delivery.
+        a.set(AlarmManager.RTC,Math.max(now+1000,when),alarm(c));
     }
     static void update(Context c,boolean force){
         Timetable t=null;try{t=Timetable.load(c);}catch(Exception ignored){}
-        try{render(c,t);if(t!=null&&Weather.prefs(c).getBoolean("show_weather",true)){Weather.update(c,t,force);render(c,t);}}finally{schedule(c,t);}
+        try{render(c,t);if(t!=null&&Weather.prefs(c).getBoolean("show_weather",true)){if(Weather.update(c,t,force))render(c,t);}}finally{schedule(c,t);}
     }
     @Override public void onReceive(Context c,Intent i){
         super.onReceive(c,i);String a=i.getAction();

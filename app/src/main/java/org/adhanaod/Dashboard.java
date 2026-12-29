@@ -11,7 +11,7 @@ import java.util.*;
 import org.json.*;
 
 final class Dashboard {
-    static final int WIDTH=480,HEIGHT=430;
+    static final int WIDTH=480,HEIGHT=438;
     // Shared cut boundaries for a dedicated weather-only RemoteViews touch region.
     static final int HEADER_HEIGHT=58,WEATHER_BOTTOM=180,WEATHER_LEFT=246;
     static final int WHITE=0xffffffff,DIM=0xffeeeeee,GREEN=0xff87ffb8,GOLD=0xffffdd9a;
@@ -45,6 +45,32 @@ final class Dashboard {
     static String countdown(Next n,ZonedDateTime now){
         if(n.at==null)return "—";long m=Math.max(0,(Duration.between(now,n.at).getSeconds()+59)/60);
         return String.format(Locale.US,"%dh%02dm",m/60,m%60);
+    }
+    static boolean isToday(Next n,LocalDate today){
+        return n.at!=null&&n.at.toLocalDate().equals(today);
+    }
+    // Locate the countdown immediately before the earliest upcoming event's
+    // prayer row. A next-day event goes before the first row, not today's last row.
+    static int remainingRow(Next adhan,Next iqama,LocalDate today){
+        Next n=adhan.at==null?iqama:iqama.at==null?adhan:
+            adhan.at.isAfter(iqama.at)?iqama:adhan;
+        if(n.at==null)return 6;
+        return isToday(n,today)?n.row:0;
+    }
+    static String remainingText(Next n,Next other,ZonedDateTime now){
+        if(n.at==null)return "—";
+        boolean tomorrow=!isToday(n,now.toLocalDate());
+        boolean different=other.at!=null&&
+            (n.row!=other.row||!n.at.toLocalDate().equals(other.at.toLocalDate()));
+        String name=n.label.startsWith("Jummah ")?n.label.replace("Jummah ","J"):(different||tomorrow?n.label:"");
+        return (name.isEmpty()?"":name+" ")+countdown(n,now)+(tomorrow?" +"+java.time.temporal.ChronoUnit.DAYS.between(now.toLocalDate(),n.at.toLocalDate())+"d":"");
+    }
+    static void remaining(Canvas c,Paint p,float baseline,Next a,Next i,ZonedDateTime now,boolean mono,boolean transparent){
+        int color=mono?WHITE:GREEN;
+        if(!transparent){p.setColor(0xff153422);c.drawRoundRect(8,baseline-25,472,baseline+5,5,5,p);}
+        fit(c,p,"Remaining",12,baseline,23,144,color,true,Paint.Align.LEFT);
+        fit(c,p,remainingText(a,i,now),222,baseline,25,130,color,true,Paint.Align.CENTER);
+        fit(c,p,remainingText(i,a,now),390,baseline,25,174,color,true,Paint.Align.CENTER);
     }
     static String fmt(String s,boolean h24){
         if(s==null||s.isEmpty())return "—";
@@ -162,34 +188,34 @@ final class Dashboard {
         }
         line(c,p,180);
         Next a=next(t,now,false),i=next(t,now,true);
-        // The two independent countdowns share one line, sized to avoid collisions.
-        fit(c,p,"Next Adhan: "+a.label+" "+countdown(a,now),123,204,21,228,highlight,true,Paint.Align.CENTER);
-        fit(c,p,"Next Iqama: "+i.label+" "+countdown(i,now),363,204,21,228,WHITE,true,Paint.Align.CENTER);
-        p.setColor(0xffa0a0a0);p.setStrokeWidth(1.3f);c.drawLine(246,186,246,208,p);
         alt.append("; Next Adhan ").append(a.label).append(" ").append(countdown(a,now))
             .append("; Next Iqama ").append(i.label).append(" ").append(countdown(i,now));
-        text(c,p,"PRAYER",46,228,17,WHITE,true,Paint.Align.LEFT);
-        text(c,p,"ADHAN",222,228,17,WHITE,true,Paint.Align.CENTER);
-        fit(c,p,friday(today)?"IQAMA / KHUTBAH":"IQAMA",390,228,17,174,WHITE,true,Paint.Align.CENTER);
+        text(c,p,"PRAYER",46,204,17,WHITE,true,Paint.Align.LEFT);
+        text(c,p,"ADHAN",222,204,17,WHITE,true,Paint.Align.CENTER);
+        fit(c,p,friday(today)?"IQAMA / KHUTBAH":"IQAMA",390,204,17,174,WHITE,true,Paint.Align.CENTER);
         if(!t.days.containsKey(today)){
             fit(c,p,"No timetable for today",240,302,26,454,GOLD,true,Paint.Align.CENTER);
             fit(c,p,"Open Adhan AOD to import a schedule",240,335,20,454,WHITE,true,Paint.Align.CENTER);
             return new Result(b,alt.append("; No timetable for today").toString());
         }
+        int remainingAt=remainingRow(a,i,today);
         for(int row=0;row<6;row++){
-            float baseline=256+row*32;
-            boolean active=a.row==row&&a.at!=null&&a.at.toLocalDate().equals(today);
-            if(active&&!transparent){p.setColor(0xff103522);c.drawRoundRect(8,baseline-25,472,baseline+6,5,5,p);}
+            if(row==remainingAt)remaining(c,p,232+row*32,a,i,now,mono,transparent);
+            float baseline=232+(row+(row>=remainingAt?1:0))*32;
+            boolean activeAdhan=a.row==row&&isToday(a,today);
+            boolean activeIqama=i.row==row&&isToday(i,today);
+            boolean active=activeAdhan||activeIqama;
             icon(c,p,row,24,baseline-8,12,mono);
             String at=t.get(today,Timetable.ADHAN[row]);boolean estimate=false;
             if(row==1&&at.isEmpty()){LocalTime rise=t.sunrise(today);if(rise!=null){at=rise.format(DateTimeFormatter.ofPattern("HH:mm"));estimate=true;}}
             String name=prayerName(today,row,arabic),iq=iqamaDisplay(t,today,row,h24);
             int col=active?highlight:WHITE;
             fit(c,p,name,46,baseline,26,115,col,true,Paint.Align.LEFT);
-            fit(c,p,fmt(at,h24)+(estimate?" *":""),222,baseline,25,130,col,true,Paint.Align.CENTER);
-            fit(c,p,iq,390,baseline,25,174,col,true,Paint.Align.CENTER);
+            fit(c,p,fmt(at,h24)+(estimate?" *":""),222,baseline,25,130,activeAdhan?highlight:WHITE,true,Paint.Align.CENTER);
+            fit(c,p,iq,390,baseline,25,174,activeIqama?highlight:WHITE,true,Paint.Align.CENTER);
             alt.append("; ").append(name).append(" ").append(fmt(at,h24)).append(" ").append(iq);
         }
+        if(remainingAt==6)remaining(c,p,232+6*32,a,i,now,mono,transparent);
         return new Result(b,alt.toString());
     }
     static Result error(String message,boolean transparent){

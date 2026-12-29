@@ -54,4 +54,42 @@ public class DashboardTest {
         assertEquals("—",Dashboard.iqamaDisplay(t,FRIDAY,2,true));
         assertEquals("Asr",Dashboard.next(t,at(t,FRIDAY,12,0),true).label);
     }
+    @Test public void remainingRowBeforeDhuhrWithAlignedCountdowns(){
+        Timetable t=timetable();ZonedDateTime now=at(t,THURSDAY,12,19);
+        Dashboard.Next a=Dashboard.next(t,now,false),i=Dashboard.next(t,now,true);
+        assertEquals(2,Dashboard.remainingRow(a,i,now.toLocalDate()));
+        assertEquals("0h13m",Dashboard.remainingText(a,i,now));
+        assertEquals("0h31m",Dashboard.remainingText(i,a,now));
+    }
+    @Test public void differentPrayerTargetsHaveTheirOwnCountdownLabels(){
+        Timetable t=timetable();ZonedDateTime now=at(t,THURSDAY,12,40);
+        Dashboard.Next a=Dashboard.next(t,now,false),i=Dashboard.next(t,now,true);
+        assertEquals(2,Dashboard.remainingRow(a,i,now.toLocalDate()));
+        assertEquals("Asr 2h33m",Dashboard.remainingText(a,i,now));
+        assertEquals("Dhuhr 0h10m",Dashboard.remainingText(i,a,now));
+    }
+    @Test public void tomorrowCountdownAppearsBeforeFirstRow(){
+        Timetable t=timetable();ZonedDateTime now=at(t,THURSDAY,21,0);
+        Dashboard.Next a=Dashboard.next(t,now,false),i=Dashboard.next(t,now,true);
+        assertEquals(0,Dashboard.remainingRow(a,i,now.toLocalDate()));
+        assertEquals("Fajr 9h17m +1d",Dashboard.remainingText(a,i,now));
+        assertEquals("Fajr 9h30m +1d",Dashboard.remainingText(i,a,now));
+    }
+    @Test public void fridayCountdownIdentifiesSecondKhutbah(){
+        Timetable t=timetable();ZonedDateTime now=at(t,FRIDAY,13,1);
+        Dashboard.Next a=Dashboard.next(t,now,false),i=Dashboard.next(t,now,true);
+        assertEquals(2,Dashboard.remainingRow(a,i,now.toLocalDate()));
+        assertEquals("J2 1h14m",Dashboard.remainingText(i,a,now));
+    }
+    @Test public void shiftUses25UniquePositionsAndPreservesSize(){
+        java.util.Set<String> seen=new java.util.HashSet<>();
+        for(int m=0;m<25;m++){
+            int[] p=PrayerWidget.pixelPadding(m,10,true);
+            assertEquals(20,p[0]+p[2]);assertEquals(20,p[1]+p[3]);
+            for(int v:p)assertTrue(v>=0&&v<=20);
+            assertTrue(seen.add(java.util.Arrays.toString(p)));
+        }
+        assertArrayEquals(PrayerWidget.pixelPadding(0,10,true),PrayerWidget.pixelPadding(25,10,true));
+        assertArrayEquals(new int[]{0,0,0,0},PrayerWidget.pixelPadding(0,10,false));
+    }
 }

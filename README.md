@@ -1,7 +1,7 @@
 # Adhan AOD
 
 Android home/lock-screen app widget designed for Samsung Good Lock / LockStar.
-The app does not replace Samsung's native clock or keep the display awake.
+The widget includes an optional live clock. It cannot remove Samsung's system clock or keep the display awake. Hide or minimize the stock clock manually in LockStar if the host permits.
 
 ## Install a test build
 
@@ -12,10 +12,10 @@ Display → App Widgets → Adhan AOD. Host support and refresh cadence vary; te
 actual AOD display on your device. Debug APKs are for testing, not Play Store
 distribution; updates from different CI signing keys may require uninstalling the old APK.
 
-## Display and taps (v1.2)
+## Display and taps (v1.3)
 
 - Open **Adhan AOD** from the app drawer, then use **Display → Transparent background** to switch between AMOLED black and clear. The host may still apply its own background.
-- The widget uses large bold high-contrast type, a single row for next Adhan and Iqama, and no timetable or refresh footer. On Friday the Jummah row retains the true Dhuhr Adhan and displays both scheduled khutbah times separated by a slash in the Iqama column.
+- The widget uses large bold high-contrast type, a Remaining row immediately before the earliest next prayer (separate countdowns under Adhan and Iqama), and no timetable or refresh footer. On Friday the Jummah row retains the true Dhuhr Adhan and displays both scheduled khutbah times separated by a slash in the Iqama column.
 - Prayer rows, countdowns, dates and moon phase do not launch the settings app on tap. Tap only the weather block to open Samsung Weather when available, or Google Weather if installed. A secure lock screen may require unlocking first.
 - Weather-only hit testing uses independent image regions. With weather disabled the entire dashboard is noninteractive.
 
@@ -31,9 +31,7 @@ It is separate from the code and the app opens it directly. Export it from the a
 The Hijri date uses Android Umm al-Qura with a ±2 day adjustment. Moon phase and
 illumination use a mean synodic-month approximation and a generated moon image.
 The widget supports AMOLED black or a transparent background and muted prayer/weather icons;
-Samsung controls AOD brightness, pixel shifting and refresh. Countdown is
-a snapshot; Android/Samsung may defer the requested 15-minute or prayer
-boundary refresh. Timetable source information remains in the app and this README.
+An optional built-in TextClock follows the device clock and the 12/24-hour setting. Optional pixel shifting moves the entire widget through 25 small offsets on minute-targeted, non-waking refresh requests. Samsung controls AOD brightness and host refresh; Android can defer these requests, especially in Doze. Countdown and pixel shifting are best effort, not guaranteed every minute. Pixel shifting reduces but does not eliminate OLED burn-in risk. Timetable source information remains in the app and this README.
 
 ## Build
 GitHub Actions installs Android SDK 35 and Gradle 8.10.2, then builds and verifies

@@ -15,6 +15,7 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private LinearLayout root;
     private ImageView preview;
+    private TextClock previewClock;
     private TextView status;
     private EditText lat,lon,weatherName,offset;
     private android.content.SharedPreferences p;
@@ -35,6 +36,9 @@ public class MainActivity extends Activity {
         ScrollView sc=new ScrollView(this);sc.setBackgroundColor(Color.BLACK);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(20),dp(28),dp(20),dp(28));sc.addView(root);setContentView(sc);
         if(Build.VERSION.SDK_INT>=35)sc.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets ins=insets.getInsets(WindowInsets.Type.systemBars());root.setPadding(dp(20),ins.top+dp(14),dp(20),ins.bottom+dp(18));return insets;});
         TextView title=label("Adhan AOD",30);title.setTypeface(null,1);root.addView(title);note("Native Android widget for Samsung LockStar. Preview uses the saved timetable and settings.");
+        previewClock=new TextClock(this);previewClock.setTextColor(Color.WHITE);previewClock.setTextSize(48);
+        previewClock.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);previewClock.setGravity(Gravity.CENTER);
+        previewClock.setShadowLayer(2,0,1,Color.BLACK);root.addView(previewClock,new LinearLayout.LayoutParams(-1,dp(72)));
         preview=new ImageView(this);preview.setAdjustViewBounds(true);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);root.addView(preview,new LinearLayout.LayoutParams(-1,dp(320)));
         status=label("",14);root.addView(status);
         button("Refresh now",()->refresh(true));
@@ -52,6 +56,9 @@ public class MainActivity extends Activity {
         heading("Display");
         check("Transparent background","transparent_background",false);
         note("When enabled, the widget background is clear. Open Adhan AOD directly to change settings; only the weather area is tappable on the widget.");
+        check("Show built-in clock","show_clock",true);
+        check("Burn-in protection (pixel shifting)","pixel_shift",true);
+        note("The widget shifts a few pixels on minute refresh requests, without waking the phone. Samsung may delay updates in AOD or Doze. This reduces, but cannot prevent, burn-in.");
         check("24-hour time","h24",false);check("Arabic prayer names","arabic",false);check("Monochrome icons","mono",false);check("Show moon image","show_moon",true);check("Show weather","show_weather",true);
         note("Hijri date uses Umm al-Qura and may differ from local sighting. Adjust by up to two days.");
         offset=field("Hijri offset",String.valueOf(p.getInt("hijri_offset",0)));offset.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
@@ -67,7 +74,7 @@ public class MainActivity extends Activity {
             }catch(Exception e){toast("Enter valid latitude and longitude.");}
         });
         button("Use mosque weather location",()->{p.edit().remove("weather_lat").remove("weather_lon").remove("weather_name").apply();loadWeatherFields();refresh(true);});
-        heading("Add to Always On Display");note("Good Lock → LockStar → Always On Display → App Widgets → Adhan AOD. Resize if the host allows. Samsung may pause or delay updates while the screen is off; the countdown is refreshed when the host permits.");
+        heading("Add to Always On Display");note("Good Lock → LockStar → Always On Display → App Widgets → Adhan AOD. Resize to fit the built-in clock. Hide the Samsung clock in LockStar if your version offers that option; otherwise minimize it or disable the widget clock. Samsung may pause or delay updates while the screen is off.");
         refresh(false);
     }
     private void loadWeatherFields(){
@@ -105,6 +112,10 @@ public class MainActivity extends Activity {
     private int generation=0;
     private void refresh(boolean force){
         final int g=++generation;
+        boolean h24=p.getBoolean("h24",false);
+        previewClock.setFormat12Hour(h24?"HH:mm":"h:mm a");previewClock.setFormat24Hour(h24?"HH:mm":"h:mm a");
+        previewClock.setVisibility(p.getBoolean("show_clock",true)?View.VISIBLE:View.GONE);
+        previewClock.setBackgroundColor(p.getBoolean("transparent_background",false)?0xff25292f:Color.BLACK);
         new Thread(()->{
             try{
                 Timetable t=Timetable.load(this);
