@@ -2,6 +2,10 @@ package org.adhanaod;
 import android.app.*;
 import android.appwidget.*;
 import android.content.*;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.os.*;
 import android.widget.RemoteViews;
 import java.time.*;
@@ -9,12 +13,53 @@ import java.time.*;
 public class PrayerWidget extends AppWidgetProvider {
     private static final String REFRESH="org.adhanaod.REFRESH";
     static int[] ids(Context c){return AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c,PrayerWidget.class));}
+    // Samsung Weather may have its app-drawer icon hidden. Try its normal package
+    // launch entry first, then its known exported main activity if discoverable.
+    static Intent weatherIntent(Context c){
+        PackageManager pm=c.getPackageManager();
+        String samsung="com.sec.android.daemonapp";
+        Intent target=pm.getLaunchIntentForPackage(samsung);
+        if(target==null){
+            Intent direct=new Intent(Intent.ACTION_MAIN).setClassName(samsung,samsung+".app.MainActivity");
+            ResolveInfo info=pm.resolveActivity(direct,0);
+            if(info!=null&&info.activityInfo!=null&&info.activityInfo.exported&&info.activityInfo.enabled
+                &&info.activityInfo.permission==null)target=direct;
+        }
+        if(target==null)target=pm.getLaunchIntentForPackage("com.google.android.apps.weather");
+        if(target!=null)target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return target;
+    }
     static void render(Context c,Timetable t){
         AppWidgetManager mgr=AppWidgetManager.getInstance(c);
-        Dashboard.Result d=t==null?Dashboard.error("Timetable could not be read"):Dashboard.draw(c,t);
-        RemoteViews rv=new RemoteViews(c.getPackageName(),R.layout.widget);
-        rv.setImageViewBitmap(R.id.dashboard,d.bitmap);rv.setContentDescription(R.id.dashboard,d.alt);
-        Intent open=new Intent(c,MainActivity.class);rv.setOnClickPendingIntent(R.id.widget_root,PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
+        boolean transparent=Weather.prefs(c).getBoolean("transparent_background",false);
+        int background=transparent?Color.TRANSPARENT:Color.BLACK;
+        Dashboard.Result d=t==null?Dashboard.error("Timetable could not be read",transparent):Dashboard.draw(c,t);
+        boolean showWeather=t!=null&&Weather.prefs(c).getBoolean("show_weather",true);
+        RemoteViews rv;
+        if(showWeather){
+            // Every slice occupies the same relative rectangle as the source bitmap.
+            // The weather image is the only view with a PendingIntent.
+            rv=new RemoteViews(c.getPackageName(),R.layout.widget_weather);
+            rv.setInt(R.id.weather_widget_root,"setBackgroundColor",background);
+            int w=Dashboard.WIDTH,h=Dashboard.HEIGHT,y=Dashboard.HEADER_HEIGHT,b=Dashboard.WEATHER_BOTTOM,x=Dashboard.WEATHER_LEFT;
+            rv.setImageViewBitmap(R.id.widget_header,Bitmap.createBitmap(d.bitmap,0,0,w,y));
+            rv.setImageViewBitmap(R.id.widget_calendar,Bitmap.createBitmap(d.bitmap,0,y,x,b-y));
+            rv.setImageViewBitmap(R.id.widget_weather,Bitmap.createBitmap(d.bitmap,x,y,w-x,b-y));
+            rv.setImageViewBitmap(R.id.widget_prayers,Bitmap.createBitmap(d.bitmap,0,b,w,h-b));
+            rv.setContentDescription(R.id.widget_prayers,d.alt);
+            Intent weather=weatherIntent(c);
+            rv.setContentDescription(R.id.widget_weather,weather!=null?"Open weather app":"Weather forecast");
+            if(weather!=null)rv.setOnClickPendingIntent(R.id.widget_weather,PendingIntent.getActivity(c,2,weather,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
+            else rv.setOnClickPendingIntent(R.id.widget_weather,null);
+        }else{
+            rv=new RemoteViews(c.getPackageName(),R.layout.widget);
+            rv.setInt(R.id.widget_root,"setBackgroundColor",background);
+            rv.setImageViewBitmap(R.id.dashboard,d.bitmap);
+            rv.setContentDescription(R.id.dashboard,d.alt);
+            // Remove the old whole-widget settings action, including on recycled hosts.
+            rv.setOnClickPendingIntent(R.id.widget_root,null);
+            rv.setOnClickPendingIntent(R.id.dashboard,null);
+        }
         for(int id:ids(c))mgr.updateAppWidget(id,rv);
     }
     static PendingIntent alarm(Context c){return PendingIntent.getBroadcast(c,1,new Intent(c,PrayerWidget.class).setAction(REFRESH),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}

@@ -50,12 +50,14 @@ public class MainActivity extends Activity {
             new File(getFilesDir(),"mosque.xlsx").delete();p.edit().remove("weather_lat").remove("weather_lon").remove("weather_name").apply();loadWeatherFields();refresh(true);
         }).show());
         heading("Display");
+        check("Transparent background","transparent_background",false);
+        note("When enabled, the widget background is clear. Open Adhan AOD directly to change settings; only the weather area is tappable on the widget.");
         check("24-hour time","h24",false);check("Arabic prayer names","arabic",false);check("Monochrome icons","mono",false);check("Show moon image","show_moon",true);check("Show weather","show_weather",true);
         note("Hijri date uses Umm al-Qura and may differ from local sighting. Adjust by up to two days.");
         offset=field("Hijri offset",String.valueOf(p.getInt("hijri_offset",0)));offset.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
         button("Save Hijri offset",()->{try{int n=Integer.parseInt(offset.getText().toString());if(n< -2||n>2)throw new Exception();p.edit().putInt("hijri_offset",n).apply();refresh(false);}catch(Exception e){toast("Enter a value from -2 to 2.");}});
         heading("Weather");
-        note("Weather defaults to the mosque coordinates. Optionally use device location (foreground only) or enter a different location. Coordinates are rounded and sent to Open-Meteo.");
+        note("Tap the weather section on the widget to open Samsung Weather (if installed). Weather defaults to the mosque coordinates. Optionally use device location (foreground only) or enter a different location. Coordinates are rounded and sent to Open-Meteo.");
         weatherName=field("Location label","");lat=field("Latitude","");lon=field("Longitude","");
         lat.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL|android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);lon.setInputType(lat.getInputType());loadWeatherFields();
         button("Use my current location",()->locate());
@@ -107,7 +109,7 @@ public class MainActivity extends Activity {
             try{
                 Timetable t=Timetable.load(this);
                 Dashboard.Result d=Dashboard.draw(this,t);
-                runOnUiThread(()->{if(g==generation){preview.setImageBitmap(d.bitmap);status.setText(t.mosque+": "+t.days.firstKey()+" to "+t.days.lastKey());}});
+                runOnUiThread(()->{if(g==generation){preview.setBackgroundColor(p.getBoolean("transparent_background",false)?0xff25292f:Color.BLACK);preview.setImageBitmap(d.bitmap);status.setText(t.mosque+": "+t.days.firstKey()+" to "+t.days.lastKey());}});
                 if(p.getBoolean("show_weather",true))Weather.update(this,t,force);
                 Dashboard.Result next=Dashboard.draw(this,t);
                 runOnUiThread(()->{if(g==generation)preview.setImageBitmap(next.bitmap);});

@@ -12,6 +12,12 @@ Display → App Widgets → Adhan AOD. Host support and refresh cadence vary; te
 actual AOD display on your device. Debug APKs are for testing, not Play Store
 distribution; updates from different CI signing keys may require uninstalling the old APK.
 
+## Display and taps (v1.1)
+
+- Open **Adhan AOD** from the app drawer, then use **Display → Transparent background** to switch between AMOLED black and clear. The host may still apply its own background.
+- Prayer rows, countdowns, dates and moon phase do not launch the settings app on tap. Tap only the weather block to open Samsung Weather when available, or Google Weather if installed. A secure lock screen may require unlocking first.
+- Weather-only hit testing uses independent image regions. With weather disabled the entire dashboard is noninteractive.
+
 ## Use for any mosque
 The actual bundled template is [IACC-Prayer-Timetable.xlsx](app/src/main/assets/IACC-Prayer-Timetable.xlsx).
 It is separate from the code and the app opens it directly. Export it from the app or download this file and edit in Excel:
@@ -23,7 +29,7 @@ It is separate from the code and the app opens it directly. Export it from the a
 
 The Hijri date uses Android Umm al-Qura with a ±2 day adjustment. Moon phase and
 illumination use a mean synodic-month approximation and a generated moon image.
-The widget uses an AMOLED black background and muted prayer/weather icons;
+The widget supports AMOLED black or a transparent background and muted prayer/weather icons;
 Samsung controls AOD brightness, pixel shifting and refresh. Countdown is
 a snapshot; Android/Samsung may defer the requested 15-minute or prayer
 boundary refresh. The app shows the last update time.

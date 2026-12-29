@@ -12,6 +12,8 @@ import org.json.*;
 
 final class Dashboard {
     static final int WIDTH=480,HEIGHT=462;
+    // Shared cut boundaries for a dedicated weather-only RemoteViews touch region.
+    static final int HEADER_HEIGHT=48,WEATHER_BOTTOM=163,WEATHER_LEFT=246;
     static final int WHITE=0xffdedede,DIM=0xff8f9396,GREEN=0xff82d7ad,GOLD=0xffdec58d;
     static class Result{Bitmap bitmap;String alt;Result(Bitmap b,String a){bitmap=b;alt=a;}}
     static class Next {String label="—";int row=-1;ZonedDateTime at=null;}
@@ -70,6 +72,7 @@ final class Dashboard {
     static void icon(Canvas c,Paint p,int i,float x,float y,float r,boolean mono){
         int[] colors={0xff94a7db,0xffe4a676,0xffdec16f,0xffe2b269,0xffe0906d,0xffb0a9df};
         int color=mono?WHITE:colors[Math.min(i,5)];
+        int layer=i==3?c.saveLayer(x-r*2,y-r*2,x+r*2,y+r*2,null):-1;
         p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.7f);p.setStrokeCap(Paint.Cap.ROUND);
         if(i==0||i==5){
             Path moon=new Path();moon.moveTo(x+r*.35f,y-r*.9f);moon.cubicTo(x-r*.9f,y-r,x-r,y+r*.65f,x+r*.30f,y+r*.86f);moon.cubicTo(x-r*.25f,y+r*.3f,x-r*.22f,y-r*.48f,x+r*.35f,y-r*.9f);c.drawPath(moon,p);
@@ -80,9 +83,9 @@ final class Dashboard {
             else c.drawCircle(x,cy,r*.54f,p);
             for(int k=0;k<8;k++){double a=k*Math.PI/4;if((i==1||i==4)&&Math.sin(a)>.1)continue;
                 c.drawLine(x+(float)Math.cos(a)*r*.75f,cy+(float)Math.sin(a)*r*.75f,x+(float)Math.cos(a)*r,cy+(float)Math.sin(a)*r,p);}
-            if(i==3){p.setStyle(Paint.Style.FILL);p.setColor(Color.BLACK);c.drawOval(x-r*.2f,y,x+r*1.05f,y+r*.75f,p);p.setColor(color);p.setStyle(Paint.Style.STROKE);c.drawArc(x-r*.2f,y,x+r*1.05f,y+r*.75f,0,360,false,p);}
+            if(i==3){p.setStyle(Paint.Style.FILL);p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));c.drawOval(x-r*.2f,y,x+r*1.05f,y+r*.75f,p);p.setXfermode(null);p.setColor(color);p.setStyle(Paint.Style.STROKE);c.drawArc(x-r*.2f,y,x+r*1.05f,y+r*.75f,0,360,false,p);}
         }
-        p.setStyle(Paint.Style.FILL);
+        p.setStyle(Paint.Style.FILL);if(layer!=-1)c.restoreToCount(layer);
     }
     static void weatherIcon(Canvas c,Paint p,int code,boolean day,float x,float y,boolean mono){
         if(code==0){icon(c,p,day?2:5,x,y,15,mono);return;}
@@ -95,8 +98,9 @@ final class Dashboard {
     }
     static Result draw(Context context,Timetable t){
         SharedPreferences s=Weather.prefs(context);boolean h24=s.getBoolean("h24",false),arabic=s.getBoolean("arabic",false),mono=s.getBoolean("mono",false),showWeather=s.getBoolean("show_weather",true),showMoon=s.getBoolean("show_moon",true);
+        boolean transparent=s.getBoolean("transparent_background",false);
         int highlight=mono?WHITE:GREEN;ZonedDateTime now=ZonedDateTime.now(t.zone);LocalDate today=now.toLocalDate();
-        Bitmap b=Bitmap.createBitmap(WIDTH,HEIGHT,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(Color.BLACK);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setFilterBitmap(true);
+        Bitmap b=Bitmap.createBitmap(WIDTH,HEIGHT,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(transparent?Color.TRANSPARENT:Color.BLACK,PorterDuff.Mode.SRC);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setFilterBitmap(true);
         StringBuilder alt=new StringBuilder(t.mosque);
         fit(c,p,t.mosque,240,23,19,445,WHITE,true,Paint.Align.CENTER);
         text(c,p,now.format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy",Locale.US))+"  •  "+now.format(DateTimeFormatter.ofPattern("z",Locale.US)),240,43,14,DIM,false,Paint.Align.CENTER);
@@ -110,9 +114,9 @@ final class Dashboard {
         double f=lunar(now);int lit=(int)Math.round((1-Math.cos(f*2*Math.PI))*50);
         float hx=showWeather?77:240;
         if(showMoon)c.drawBitmap(moon(f),null,new RectF(hx-26,52,hx+26,104),p);
-        float dx=showWeather?136:240;fit(c,p,date,dx,showMoon?118:84,16,showWeather?233:450,mono?WHITE:GOLD,true,Paint.Align.CENTER);
-        fit(c,p,adate,dx,showMoon?137:106,15,showWeather?233:450,mono?WHITE:GOLD,false,Paint.Align.CENTER);
-        if(showMoon)fit(c,p,phaseName(f)+" · "+lit+"%",dx,154,12,233,DIM,false,Paint.Align.CENTER);
+        float dx=showWeather?136:240;fit(c,p,date,dx,showMoon?118:84,16,showWeather?216:450,mono?WHITE:GOLD,true,Paint.Align.CENTER);
+        fit(c,p,adate,dx,showMoon?137:106,15,showWeather?216:450,mono?WHITE:GOLD,false,Paint.Align.CENTER);
+        if(showMoon)fit(c,p,phaseName(f)+" · "+lit+"%",dx,154,12,showWeather?216:450,DIM,false,Paint.Align.CENTER);
         alt.append(" ").append(date);
         if(showWeather){
             JSONObject o=Weather.cached(context,t);String temperature="Weather unavailable",condition="",high="",low="";
@@ -137,7 +141,7 @@ final class Dashboard {
         for(int row=0;row<6;row++){
             float baseline=252+row*27;
             boolean active=a.row==row&&a.at!=null&&a.at.toLocalDate().equals(today);
-            if(active){p.setColor(0xff11231b);c.drawRoundRect(12,baseline-20,468,baseline+5,5,5,p);}
+            if(active&&!transparent){p.setColor(0xff11231b);c.drawRoundRect(12,baseline-20,468,baseline+5,5,5,p);}
             icon(c,p,row,30,baseline-7,10,mono);
             String at=t.get(today,Timetable.ADHAN[row]),iq=t.get(today,Timetable.IQAMA[row]);boolean estimate=false;
             if(row==1&&at.isEmpty()&&t.days.containsKey(today)){LocalTime rise=t.sunrise(today);if(rise!=null){at=rise.format(DateTimeFormatter.ofPattern("HH:mm"));estimate=true;}}
@@ -155,8 +159,8 @@ final class Dashboard {
         text(c,p,"Updated "+now.format(DateTimeFormatter.ofPattern(h24?"HH:mm":"h:mm a",Locale.US)),240,455,10,DIM,false,Paint.Align.CENTER);
         return new Result(b,alt.toString());
     }
-    static Result error(String message){
-        Bitmap b=Bitmap.createBitmap(WIDTH,140,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(Color.BLACK);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        text(c,p,"Adhan AOD",240,42,26,WHITE,true,Paint.Align.CENTER);fit(c,p,message,240,76,18,450,GOLD,false,Paint.Align.CENTER);text(c,p,"Tap to open settings",240,106,16,DIM,false,Paint.Align.CENTER);return new Result(b,message);
+    static Result error(String message,boolean transparent){
+        Bitmap b=Bitmap.createBitmap(WIDTH,140,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(transparent?Color.TRANSPARENT:Color.BLACK,PorterDuff.Mode.SRC);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        text(c,p,"Adhan AOD",240,42,26,WHITE,true,Paint.Align.CENTER);fit(c,p,message,240,76,18,450,GOLD,false,Paint.Align.CENTER);text(c,p,"Open Adhan AOD from the app drawer",240,106,16,DIM,false,Paint.Align.CENTER);return new Result(b,message);
     }
 }

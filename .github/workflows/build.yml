@@ -26,9 +26,10 @@ jobs:
       - name: Verify APK signature
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
-          cp app/build/outputs/apk/debug/app-debug.apk Adhan-AOD-v1.0-preview.apk
+          cp app/build/outputs/apk/debug/app-debug.apk Adhan-AOD-v1.1-preview.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Adhan-AOD-v1.0-preview
-          path: Adhan-AOD-v1.0-preview.apk
+          name: Adhan-AOD-v1.1-preview
+          path: Adhan-AOD-v1.1-preview.apk
           if-no-files-found: error
+
