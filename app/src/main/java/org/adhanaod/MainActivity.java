@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
         status=label("",14);root.addView(status);
         button("Refresh now",()->refresh(true));
         heading("Mosque timetable");
-        note("Import an Excel workbook with Schedule and Mosque tabs. The file includes daily local prayer times, time zone, coordinates and Friday services.");
+        note("Import an Excel workbook with Schedule and Mosque tabs. The file includes daily local prayer times, time zone, coordinates and Friday services. Friday uses the actual Dhuhr Adhan and the two scheduled Jummah khutbah times. An asterisk marks calculated sunrise. The bundled 2027 schedule remains provisional; verify it with IACC.");
         button("Import Excel timetable",()->{
             Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,IMPORT);
         });
@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
             }catch(Exception e){toast("Enter valid latitude and longitude.");}
         });
         button("Use mosque weather location",()->{p.edit().remove("weather_lat").remove("weather_lon").remove("weather_name").apply();loadWeatherFields();refresh(true);});
-        heading("Add to Always On Display");note("Good Lock → LockStar → Always On Display → App Widgets → Adhan AOD. Resize if the host allows. Samsung may pause or delay updates while the screen is off; the updated time is shown on the widget.");
+        heading("Add to Always On Display");note("Good Lock → LockStar → Always On Display → App Widgets → Adhan AOD. Resize if the host allows. Samsung may pause or delay updates while the screen is off; the countdown is refreshed when the host permits.");
         refresh(false);
     }
     private void loadWeatherFields(){

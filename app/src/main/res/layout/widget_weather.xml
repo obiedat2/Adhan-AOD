@@ -4,14 +4,14 @@
     android:layoutDirection="ltr">
     <!-- These weights match the exact pixel boundaries in Dashboard.java. -->
     <ImageView android:id="@+id/widget_header" android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="48" android:scaleType="fitXY" android:clickable="false"/>
+        android:layout_weight="58" android:scaleType="fitXY" android:clickable="false"/>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="115" android:orientation="horizontal" android:clickable="false">
+        android:layout_weight="122" android:orientation="horizontal" android:clickable="false">
         <ImageView android:id="@+id/widget_calendar" android:layout_width="0dp" android:layout_height="match_parent"
             android:layout_weight="246" android:scaleType="fitXY" android:clickable="false"/>
         <ImageView android:id="@+id/widget_weather" android:layout_width="0dp" android:layout_height="match_parent"
             android:layout_weight="234" android:scaleType="fitXY" android:clickable="false"/>
     </LinearLayout>
     <ImageView android:id="@+id/widget_prayers" android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="299" android:scaleType="fitXY" android:clickable="false"/>
+        android:layout_weight="250" android:scaleType="fitXY" android:clickable="false"/>
 </LinearLayout>
