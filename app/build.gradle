@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'org.adhanaod'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'org.adhanaod'
+        minSdk 28
+        targetSdk 35
+        versionCode 1
+        versionName '1.0-preview'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
