@@ -9,6 +9,9 @@ import android.graphics.Color;
 import android.os.*;
 import android.widget.RemoteViews;
 import android.view.View;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.RelativeSizeSpan;
 import java.time.*;
 
 public class PrayerWidget extends AppWidgetProvider {
@@ -29,6 +32,12 @@ public class PrayerWidget extends AppWidgetProvider {
         if(target==null)target=pm.getLaunchIntentForPackage("com.google.android.apps.weather");
         if(target!=null)target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return target;
+    }
+    static CharSequence clockPattern(boolean h24){
+        if(h24)return "HH:mm";
+        SpannableString pattern=new SpannableString("h:mm a");
+        pattern.setSpan(new RelativeSizeSpan(.32f),4,6,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return pattern;
     }
     static void render(Context c,Timetable t){
         AppWidgetManager mgr=AppWidgetManager.getInstance(c);
@@ -65,8 +74,8 @@ public class PrayerWidget extends AppWidgetProvider {
         boolean showClock=Weather.prefs(c).getBoolean("show_clock",true);
         boolean h24=Weather.prefs(c).getBoolean("h24",false);
         rv.setViewVisibility(R.id.widget_clock,showClock?View.VISIBLE:View.GONE);
-        rv.setCharSequence(R.id.widget_clock,"setFormat12Hour",h24?"HH:mm":"h:mm a");
-        rv.setCharSequence(R.id.widget_clock,"setFormat24Hour",h24?"HH:mm":"h:mm a");
+        rv.setCharSequence(R.id.widget_clock,"setFormat12Hour",clockPattern(h24));
+        rv.setCharSequence(R.id.widget_clock,"setFormat24Hour",clockPattern(h24));
         rv.setOnClickPendingIntent(R.id.widget_clock,null);
         int radius=Math.round(5*c.getResources().getDisplayMetrics().density);
         int[] pad=pixelPadding(System.currentTimeMillis()/60_000,radius,

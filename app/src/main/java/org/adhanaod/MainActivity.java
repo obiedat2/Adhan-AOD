@@ -36,10 +36,10 @@ public class MainActivity extends Activity {
         ScrollView sc=new ScrollView(this);sc.setBackgroundColor(Color.BLACK);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(20),dp(28),dp(20),dp(28));sc.addView(root);setContentView(sc);
         if(Build.VERSION.SDK_INT>=35)sc.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets ins=insets.getInsets(WindowInsets.Type.systemBars());root.setPadding(dp(20),ins.top+dp(14),dp(20),ins.bottom+dp(18));return insets;});
         TextView title=label("Adhan AOD",30);title.setTypeface(null,1);root.addView(title);note("Native Android widget for Samsung LockStar. Preview uses the saved timetable and settings.");
-        previewClock=new TextClock(this);previewClock.setTextColor(Color.WHITE);previewClock.setTextSize(48);
+        previewClock=new TextClock(this);previewClock.setTextColor(Color.WHITE);previewClock.setTextSize(96);previewClock.setMaxLines(1);previewClock.setAutoSizeTextTypeUniformWithConfiguration(20,128,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         previewClock.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);previewClock.setGravity(Gravity.CENTER);
-        previewClock.setShadowLayer(2,0,1,Color.BLACK);root.addView(previewClock,new LinearLayout.LayoutParams(-1,dp(72)));
-        preview=new ImageView(this);preview.setAdjustViewBounds(true);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);root.addView(preview,new LinearLayout.LayoutParams(-1,dp(320)));
+        previewClock.setShadowLayer(2,0,1,Color.BLACK);root.addView(previewClock,new LinearLayout.LayoutParams(-1,dp(124)));
+        preview=new ImageView(this);preview.setAdjustViewBounds(true);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);root.addView(preview,new LinearLayout.LayoutParams(-1,dp(300)));
         status=label("",14);root.addView(status);
         button("Refresh now",()->refresh(true));
         heading("Mosque timetable");
@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
     private void refresh(boolean force){
         final int g=++generation;
         boolean h24=p.getBoolean("h24",false);
-        previewClock.setFormat12Hour(h24?"HH:mm":"h:mm a");previewClock.setFormat24Hour(h24?"HH:mm":"h:mm a");
+        previewClock.setFormat12Hour(PrayerWidget.clockPattern(h24));previewClock.setFormat24Hour(PrayerWidget.clockPattern(h24));
         previewClock.setVisibility(p.getBoolean("show_clock",true)?View.VISIBLE:View.GONE);
         previewClock.setBackgroundColor(p.getBoolean("transparent_background",false)?0xff25292f:Color.BLACK);
         new Thread(()->{

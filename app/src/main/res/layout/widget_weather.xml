@@ -3,23 +3,23 @@
     android:orientation="vertical" android:background="#000000" android:clickable="false"
     android:layoutDirection="ltr">
     <TextClock android:id="@+id/widget_clock" android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="86" android:gravity="center" android:singleLine="true"
+        android:layout_weight="146" android:gravity="center" android:maxLines="1"
         android:includeFontPadding="false" android:textColor="#FFFFFF" android:textStyle="bold"
-        android:textSize="48sp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="20sp"
-        android:autoSizeMaxTextSize="70sp" android:autoSizeStepGranularity="1sp"
+        android:textSize="96sp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="20sp"
+        android:autoSizeMaxTextSize="128sp" android:autoSizeStepGranularity="1sp"
         android:format12Hour="h:mm a" android:format24Hour="HH:mm"
         android:shadowColor="#FF000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="2"
         android:clickable="false" android:focusable="false"/>
     <!-- These weights match the exact pixel boundaries in Dashboard.java. -->
     <ImageView android:id="@+id/widget_header" android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="58" android:scaleType="fitXY" android:clickable="false"/>
+        android:layout_weight="34" android:scaleType="fitXY" android:clickable="false"/>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="122" android:orientation="horizontal" android:clickable="false">
+        android:layout_weight="120" android:orientation="horizontal" android:clickable="false">
         <ImageView android:id="@+id/widget_calendar" android:layout_width="0dp" android:layout_height="match_parent"
             android:layout_weight="246" android:scaleType="fitXY" android:clickable="false"/>
         <ImageView android:id="@+id/widget_weather" android:layout_width="0dp" android:layout_height="match_parent"
             android:layout_weight="234" android:scaleType="fitXY" android:clickable="false"/>
     </LinearLayout>
     <ImageView android:id="@+id/widget_prayers" android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="258" android:scaleType="fitXY" android:clickable="false"/>
+        android:layout_weight="232" android:scaleType="fitXY" android:clickable="false"/>
 </LinearLayout>

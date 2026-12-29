@@ -2,13 +2,13 @@
     android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:background="#000000" android:layoutDirection="ltr" android:clickable="false">
     <TextClock android:id="@+id/widget_clock" android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="86" android:gravity="center" android:singleLine="true"
+        android:layout_weight="146" android:gravity="center" android:maxLines="1"
         android:includeFontPadding="false" android:textColor="#FFFFFF" android:textStyle="bold"
-        android:textSize="48sp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="20sp"
-        android:autoSizeMaxTextSize="70sp" android:autoSizeStepGranularity="1sp"
+        android:textSize="96sp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="20sp"
+        android:autoSizeMaxTextSize="128sp" android:autoSizeStepGranularity="1sp"
         android:format12Hour="h:mm a" android:format24Hour="HH:mm"
         android:shadowColor="#FF000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="2"
         android:clickable="false" android:focusable="false"/>
     <ImageView android:id="@+id/dashboard" android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="438" android:scaleType="fitCenter" android:contentDescription="@string/widget_description"/>
+        android:layout_weight="386" android:scaleType="fitCenter" android:contentDescription="@string/widget_description"/>
 </LinearLayout>

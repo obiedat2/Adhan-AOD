@@ -11,9 +11,9 @@ import java.util.*;
 import org.json.*;
 
 final class Dashboard {
-    static final int WIDTH=480,HEIGHT=438;
+    static final int WIDTH=480,HEIGHT=386;
     // Shared cut boundaries for a dedicated weather-only RemoteViews touch region.
-    static final int HEADER_HEIGHT=58,WEATHER_BOTTOM=180,WEATHER_LEFT=246;
+    static final int HEADER_HEIGHT=34,WEATHER_BOTTOM=154,WEATHER_LEFT=246;
     static final int WHITE=0xffffffff,DIM=0xffeeeeee,GREEN=0xff87ffb8,GOLD=0xffffdd9a;
     static class Result{Bitmap bitmap;String alt;Result(Bitmap b,String a){bitmap=b;alt=a;}}
     static class Next {String label="—";int row=-1;ZonedDateTime at=null;}
@@ -49,28 +49,50 @@ final class Dashboard {
     static boolean isToday(Next n,LocalDate today){
         return n.at!=null&&n.at.toLocalDate().equals(today);
     }
-    // Locate the countdown immediately before the earliest upcoming event's
-    // prayer row. A next-day event goes before the first row, not today's last row.
-    static int remainingRow(Next adhan,Next iqama,LocalDate today){
-        Next n=adhan.at==null?iqama:iqama.at==null?adhan:
-            adhan.at.isAfter(iqama.at)?iqama:adhan;
-        if(n.at==null)return 6;
-        return isToday(n,today)?n.row:0;
+    static boolean matches(Next n,int row){return n.at!=null&&n.row==row;}
+    static String timer(Next n,ZonedDateTime now){
+        if(n.at==null)return "";
+        long delta=java.time.temporal.ChronoUnit.DAYS.between(now.toLocalDate(),n.at.toLocalDate());
+        return "(T-"+countdown(n,now)+(delta>0?" +"+delta+"d":"")+")";
     }
-    static String remainingText(Next n,Next other,ZonedDateTime now){
-        if(n.at==null)return "—";
-        boolean tomorrow=!isToday(n,now.toLocalDate());
-        boolean different=other.at!=null&&
-            (n.row!=other.row||!n.at.toLocalDate().equals(other.at.toLocalDate()));
-        String name=n.label.startsWith("Jummah ")?n.label.replace("Jummah ","J"):(different||tomorrow?n.label:"");
-        return (name.isEmpty()?"":name+" ")+countdown(n,now)+(tomorrow?" +"+java.time.temporal.ChronoUnit.DAYS.between(now.toLocalDate(),n.at.toLocalDate())+"d":"");
+    // Separate time and countdown spans allow the actual time to remain larger.
+    // The Friday countdown is inserted immediately before the relevant service.
+    static class Cell {
+        final String before,timer,after;
+        Cell(String before,String timer,String after){this.before=before;this.timer=timer;this.after=after;}
+        String display(){return before+timer+(timer.isEmpty()?"":" ")+after;}
     }
-    static void remaining(Canvas c,Paint p,float baseline,Next a,Next i,ZonedDateTime now,boolean mono,boolean transparent){
-        int color=mono?WHITE:GREEN;
-        if(!transparent){p.setColor(0xff153422);c.drawRoundRect(8,baseline-25,472,baseline+5,5,5,p);}
-        fit(c,p,"Remaining",12,baseline,23,144,color,true,Paint.Align.LEFT);
-        fit(c,p,remainingText(a,i,now),222,baseline,25,130,color,true,Paint.Align.CENTER);
-        fit(c,p,remainingText(i,a,now),390,baseline,25,174,color,true,Paint.Align.CENTER);
+    static Cell prayerCell(Timetable t,LocalDate today,int row,boolean iqama,boolean h24,Next n,ZonedDateTime now){
+        boolean active=matches(n,row);
+        LocalDate date=active?n.at.toLocalDate():today;
+        String time=iqama?iqamaDisplay(t,date,row,h24):fmt(t.get(date,Timetable.ADHAN[row]),h24);
+        if(!iqama&&row==1&&time.equals("—")){
+            LocalTime rise=t.sunrise(date);
+            if(rise!=null)time=fmt(rise.format(DateTimeFormatter.ofPattern("HH:mm")),h24)+" *";
+        }
+        if(!active)return new Cell("","",time);
+        String countdown=timer(n,now);
+        if(iqama&&row==2&&friday(date)&&n.label.equals("Jummah 2")){
+            int slash=time.indexOf('/');
+            if(slash>=0)return new Cell(time.substring(0,slash+1),countdown,time.substring(slash+1));
+        }
+        return new Cell("",countdown,time);
+    }
+    static void cell(Canvas c,Paint p,Cell cell,float x,float y,float max,int color){
+        if(cell.timer.isEmpty()){
+            fit(c,p,cell.after,x,y,25,max,color,true,Paint.Align.CENTER);return;
+        }
+        p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+        float timeSize=25,timerSize=16,gap=3;
+        p.setTextSize(timeSize);float b=p.measureText(cell.before),a=p.measureText(cell.after);
+        p.setTextSize(timerSize);float z=p.measureText(cell.timer);
+        float total=b+z+a+gap+(cell.before.isEmpty()?0:gap);
+        float scale=Math.min(1f,max/total);
+        timeSize*=scale;timerSize*=scale;b*=scale;a*=scale;z*=scale;gap*=scale;total*=scale;
+        float left=x-total/2;
+        if(!cell.before.isEmpty()){text(c,p,cell.before,left,y,timeSize,color,true,Paint.Align.LEFT);left+=b+gap;}
+        text(c,p,cell.timer,left,y,timerSize,color,true,Paint.Align.LEFT);left+=z+gap;
+        text(c,p,cell.after,left,y,timeSize,color,true,Paint.Align.LEFT);
     }
     static String fmt(String s,boolean h24){
         if(s==null||s.isEmpty())return "—";
@@ -92,7 +114,7 @@ final class Dashboard {
         p.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));
         p.setTextSize(size);p.setTextAlign(align);
         // A thin black outline preserves contrast on bright lock-screen wallpaper.
-        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2.2f);p.setStrokeJoin(Paint.Join.ROUND);
+        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.1f,Math.min(2.2f,size*.085f)));p.setStrokeJoin(Paint.Join.ROUND);
         p.setColor(0xe6000000);c.drawText(s,x,y,p);
         p.setStyle(Paint.Style.FILL);p.setColor(color);c.drawText(s,x,y,p);
     }
@@ -101,12 +123,10 @@ final class Dashboard {
         float w=p.measureText(s);if(w>max)size*=max/w;text(c,p,s,x,y,size,color,bold,align);
     }
     static void line(Canvas c,Paint p,float y){p.setColor(0xff777777);p.setStrokeWidth(1.2f);c.drawLine(16,y,464,y,p);}
-    static double phase=0;
     static double lunar(ZonedDateTime now){
         double days=(now.toInstant().toEpochMilli()-Instant.parse("2000-01-06T18:14:00Z").toEpochMilli())/86400000.0;
         double v=days/29.530588853;return v-Math.floor(v);
     }
-    static String phaseName(double f){String[] a={"New moon","Waxing crescent","First quarter","Waxing gibbous","Full moon","Waning gibbous","Last quarter","Waning crescent"};return a[((int)Math.floor(f*8+0.5))%8];}
     static Bitmap moon(double f){
         int n=100;Bitmap b=Bitmap.createBitmap(n,n,Bitmap.Config.ARGB_8888);int[] px=new int[n*n];
         Random r=new Random(2026);double[][] craters=new double[28][4];
@@ -154,8 +174,10 @@ final class Dashboard {
         int highlight=mono?WHITE:GREEN;ZonedDateTime now=ZonedDateTime.now(t.zone);LocalDate today=now.toLocalDate();
         Bitmap b=Bitmap.createBitmap(WIDTH,HEIGHT,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(transparent?Color.TRANSPARENT:Color.BLACK,PorterDuff.Mode.SRC);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setFilterBitmap(true);
         StringBuilder alt=new StringBuilder(t.mosque);
-        fit(c,p,t.mosque,240,28,27,456,WHITE,true,Paint.Align.CENTER);
-        fit(c,p,now.format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy",Locale.US))+" · "+now.format(DateTimeFormatter.ofPattern("z",Locale.US)),240,52,20,456,WHITE,true,Paint.Align.CENTER);
+        String location=s.getString("weather_name",t.weatherName).trim();
+        if(location.isEmpty())location=t.weatherName;
+        String dateLine=now.format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy",Locale.US))+" · "+location;
+        fit(c,p,dateLine,240,24,21,456,WHITE,true,Paint.Align.CENTER);
         int offset=s.getInt("hijri_offset",0);
         IslamicCalendar hic=new IslamicCalendar(android.icu.util.TimeZone.getTimeZone(t.zone.getId()),ULocale.ENGLISH);
         hic.setCalculationType(IslamicCalendar.CalculationType.ISLAMIC_UMALQURA);hic.setTimeInMillis(now.plusDays(offset).toInstant().toEpochMilli());
@@ -163,59 +185,61 @@ final class Dashboard {
         String[] ar={"محرم","صفر","ربيع الأول","ربيع الآخر","جمادى الأولى","جمادى الآخرة","رجب","شعبان","رمضان","شوال","ذو القعدة","ذو الحجة"};
         int m=hic.get(IslamicCalendar.MONTH),d=hic.get(IslamicCalendar.DAY_OF_MONTH),y=hic.get(IslamicCalendar.YEAR);
         String date=d+" "+en[m]+" "+y;String adate=String.format(new Locale("ar"),"%d %s %d",d,ar[m],y);
-        double f=lunar(now);int lit=(int)Math.round((1-Math.cos(f*2*Math.PI))*50);
+        double f=lunar(now);
         float hx=showWeather?123:240;
-        if(showMoon)c.drawBitmap(moon(f),null,new RectF(hx-24,60,hx+24,108),p);
-        fit(c,p,date,hx,showMoon?130:111,22,showWeather?232:456,mono?WHITE:GOLD,true,Paint.Align.CENTER);
-        fit(c,p,adate,hx,showMoon?152:139,21,showWeather?232:456,mono?WHITE:GOLD,true,Paint.Align.CENTER);
-        if(showMoon)fit(c,p,phaseName(f)+" · "+lit+"%",hx,174,18,showWeather?232:456,WHITE,true,Paint.Align.CENTER);
+        if(showMoon)c.drawBitmap(moon(f),null,new RectF(hx-32,35,hx+32,99),p);
+        fit(c,p,date,hx,showMoon?122:90,22,showWeather?232:456,mono?WHITE:GOLD,true,Paint.Align.CENTER);
+        fit(c,p,adate,hx,showMoon?145:119,21,showWeather?232:456,mono?WHITE:GOLD,true,Paint.Align.CENTER);
         alt.append(" ").append(date);
         if(showWeather){
             JSONObject o=Weather.cached(context,t);String temperature="Weather unavailable",condition="",high="",low="";
-            String location=s.getString("weather_name",t.weatherName);
-            if(o!=null){try{JSONObject cur=o.getJSONObject("current"),daily=o.getJSONObject("daily");int code=cur.getInt("weather_code");
+            int code=-1;boolean day=true;
+            if(o!=null){try{JSONObject cur=o.getJSONObject("current"),daily=o.getJSONObject("daily");code=cur.getInt("weather_code");
+                day=cur.optInt("is_day",1)==1;
                 temperature=Weather.temp(cur.getDouble("temperature_2m")).replace(" / ","/");
                 condition=Weather.description(code);high="H "+Weather.temp(daily.getJSONArray("temperature_2m_max").getDouble(0)).replace(" / ","/");
                 low="L "+Weather.temp(daily.getJSONArray("temperature_2m_min").getDouble(0)).replace(" / ","/");
-                weatherIcon(c,p,code,cur.optInt("is_day",1)==1,363,76,mono);
                 if(System.currentTimeMillis()-s.getLong("weather_at",0)>90*60_000)condition+=" (cached)";
             }catch(Exception ignored){}}
-            fit(c,p,temperature,363,112,30,222,WHITE,true,Paint.Align.CENTER);
-            fit(c,p,location+" "+condition,363,133,18,222,WHITE,true,Paint.Align.CENTER);
-            fit(c,p,high,363,153,18,222,WHITE,true,Paint.Align.CENTER);
-            fit(c,p,low,363,174,18,222,WHITE,true,Paint.Align.CENTER);
-            alt.append(" ").append(temperature);
+            if(code>=0){
+                p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(20);
+                float cw=Math.min(178,p.measureText(condition)),group=cw+38;
+                float left=363-group/2;
+                weatherIcon(c,p,code,day,left+16,61,mono);
+                fit(c,p,condition,left+38,67,20,178,WHITE,true,Paint.Align.LEFT);
+            }
+            fit(c,p,temperature,363,109,30,222,WHITE,true,Paint.Align.CENTER);
+            if(!high.isEmpty()&&!low.isEmpty())fit(c,p,high+" · "+low,363,137,18,222,WHITE,true,Paint.Align.CENTER);
+            alt.append(" ").append(temperature).append(" ").append(condition);
         }
-        line(c,p,180);
+        line(c,p,WEATHER_BOTTOM);
         Next a=next(t,now,false),i=next(t,now,true);
         alt.append("; Next Adhan ").append(a.label).append(" ").append(countdown(a,now))
             .append("; Next Iqama ").append(i.label).append(" ").append(countdown(i,now));
-        text(c,p,"PRAYER",46,204,17,WHITE,true,Paint.Align.LEFT);
-        text(c,p,"ADHAN",222,204,17,WHITE,true,Paint.Align.CENTER);
-        fit(c,p,friday(today)?"IQAMA / KHUTBAH":"IQAMA",390,204,17,174,WHITE,true,Paint.Align.CENTER);
+        text(c,p,"PRAYER",14,178,17,WHITE,true,Paint.Align.LEFT);
+        text(c,p,"ADHAN",210,178,17,WHITE,true,Paint.Align.CENTER);
+        fit(c,p,friday(today)?"IQAMA / KHUTBAH":"IQAMA",384,178,17,171,WHITE,true,Paint.Align.CENTER);
         if(!t.days.containsKey(today)){
-            fit(c,p,"No timetable for today",240,302,26,454,GOLD,true,Paint.Align.CENTER);
-            fit(c,p,"Open Adhan AOD to import a schedule",240,335,20,454,WHITE,true,Paint.Align.CENTER);
+            fit(c,p,"No timetable for today",240,270,26,454,GOLD,true,Paint.Align.CENTER);
+            fit(c,p,"Open Adhan AOD to import a schedule",240,303,20,454,WHITE,true,Paint.Align.CENTER);
             return new Result(b,alt.append("; No timetable for today").toString());
         }
-        int remainingAt=remainingRow(a,i,today);
         for(int row=0;row<6;row++){
-            if(row==remainingAt)remaining(c,p,232+row*32,a,i,now,mono,transparent);
-            float baseline=232+(row+(row>=remainingAt?1:0))*32;
-            boolean activeAdhan=a.row==row&&isToday(a,today);
-            boolean activeIqama=i.row==row&&isToday(i,today);
-            boolean active=activeAdhan||activeIqama;
-            icon(c,p,row,24,baseline-8,12,mono);
-            String at=t.get(today,Timetable.ADHAN[row]);boolean estimate=false;
-            if(row==1&&at.isEmpty()){LocalTime rise=t.sunrise(today);if(rise!=null){at=rise.format(DateTimeFormatter.ofPattern("HH:mm"));estimate=true;}}
-            String name=prayerName(today,row,arabic),iq=iqamaDisplay(t,today,row,h24);
-            int col=active?highlight:WHITE;
-            fit(c,p,name,46,baseline,26,115,col,true,Paint.Align.LEFT);
-            fit(c,p,fmt(at,h24)+(estimate?" *":""),222,baseline,25,130,activeAdhan?highlight:WHITE,true,Paint.Align.CENTER);
-            fit(c,p,iq,390,baseline,25,174,activeIqama?highlight:WHITE,true,Paint.Align.CENTER);
-            alt.append("; ").append(name).append(" ").append(fmt(at,h24)).append(" ").append(iq);
+            float baseline=207+row*33;
+            boolean activeAdhan=matches(a,row),activeIqama=matches(i,row);
+            icon(c,p,row,17,baseline-8,10,mono);
+            String name=prayerName(today,row,arabic);
+            // Fajr may show tomorrow's event after the last prayer, with +1d in its timer.
+            // If an unusual timetable spans another Friday, the prayer name still reflects
+            // today's row; subsequent-day event dates are labeled directly in the cell.
+            Cell ad=prayerCell(t,today,row,false,h24,a,now);
+            Cell iq=prayerCell(t,today,row,true,h24,i,now);
+            int col=(activeAdhan||activeIqama)?highlight:WHITE;
+            fit(c,p,name,31,baseline,25,85,col,true,Paint.Align.LEFT);
+            cell(c,p,ad,210,baseline,175,activeAdhan?highlight:WHITE);
+            cell(c,p,iq,389,baseline,173,activeIqama?highlight:WHITE);
+            alt.append("; ").append(name).append(" ").append(ad.display()).append(" ").append(iq.display());
         }
-        if(remainingAt==6)remaining(c,p,232+6*32,a,i,now,mono,transparent);
         return new Result(b,alt.toString());
     }
     static Result error(String message,boolean transparent){

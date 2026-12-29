@@ -12,10 +12,10 @@ Display → App Widgets → Adhan AOD. Host support and refresh cadence vary; te
 actual AOD display on your device. Debug APKs are for testing, not Play Store
 distribution; updates from different CI signing keys may require uninstalling the old APK.
 
-## Display and taps (v1.3)
+## Display and taps (v1.4)
 
 - Open **Adhan AOD** from the app drawer, then use **Display → Transparent background** to switch between AMOLED black and clear. The host may still apply its own background.
-- The widget uses large bold high-contrast type, a Remaining row immediately before the earliest next prayer (separate countdowns under Adhan and Iqama), and no timetable or refresh footer. On Friday the Jummah row retains the true Dhuhr Adhan and displays both scheduled khutbah times separated by a slash in the Iqama column.
+- The widget uses large bold high-contrast type, independent inline (T-0h13m) countdowns directly before their own next Adhan or Iqama time, and no timetable or refresh footer. The much larger live clock sits above the date and city. The mosque name is hidden on the widget but remains in the settings and timetable. The moon image has no phase text; the weather condition sits beside its icon and H/L share one line. Next-day events are labeled +1d or +2d and use the next day’s actual time. On Friday the Jummah row retains the true Dhuhr Adhan and displays both scheduled khutbah times separated by a slash in the Iqama column.
 - Prayer rows, countdowns, dates and moon phase do not launch the settings app on tap. Tap only the weather block to open Samsung Weather when available, or Google Weather if installed. A secure lock screen may require unlocking first.
 - Weather-only hit testing uses independent image regions. With weather disabled the entire dashboard is noninteractive.
 

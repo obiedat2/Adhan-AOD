@@ -54,32 +54,44 @@ public class DashboardTest {
         assertEquals("—",Dashboard.iqamaDisplay(t,FRIDAY,2,true));
         assertEquals("Asr",Dashboard.next(t,at(t,FRIDAY,12,0),true).label);
     }
-    @Test public void remainingRowBeforeDhuhrWithAlignedCountdowns(){
+    @Test public void countdownsPrecedeTheirOwnTimesBeforeDhuhr(){
         Timetable t=timetable();ZonedDateTime now=at(t,THURSDAY,12,19);
         Dashboard.Next a=Dashboard.next(t,now,false),i=Dashboard.next(t,now,true);
-        assertEquals(2,Dashboard.remainingRow(a,i,now.toLocalDate()));
-        assertEquals("0h13m",Dashboard.remainingText(a,i,now));
-        assertEquals("0h31m",Dashboard.remainingText(i,a,now));
+        assertEquals("(T-0h13m) 12:32 PM",Dashboard.prayerCell(t,THURSDAY,2,false,false,a,now).display());
+        assertEquals("(T-0h31m) 12:50 PM",Dashboard.prayerCell(t,THURSDAY,2,true,false,i,now).display());
+        assertEquals("3:13 PM",Dashboard.prayerCell(t,THURSDAY,3,false,false,a,now).display());
     }
-    @Test public void differentPrayerTargetsHaveTheirOwnCountdownLabels(){
+    @Test public void nextAdhanMovesToAsrWhileDhuhrIqamaRemains(){
         Timetable t=timetable();ZonedDateTime now=at(t,THURSDAY,12,40);
         Dashboard.Next a=Dashboard.next(t,now,false),i=Dashboard.next(t,now,true);
-        assertEquals(2,Dashboard.remainingRow(a,i,now.toLocalDate()));
-        assertEquals("Asr 2h33m",Dashboard.remainingText(a,i,now));
-        assertEquals("Dhuhr 0h10m",Dashboard.remainingText(i,a,now));
+        assertEquals("12:32 PM",Dashboard.prayerCell(t,THURSDAY,2,false,false,a,now).display());
+        assertEquals("(T-2h33m) 3:13 PM",Dashboard.prayerCell(t,THURSDAY,3,false,false,a,now).display());
+        assertEquals("(T-0h10m) 12:50 PM",Dashboard.prayerCell(t,THURSDAY,2,true,false,i,now).display());
+        assertEquals("4:15 PM",Dashboard.prayerCell(t,THURSDAY,3,true,false,i,now).display());
+        assertEquals("(T-2h33m) 15:13",Dashboard.prayerCell(t,THURSDAY,3,false,true,a,now).display());
     }
-    @Test public void tomorrowCountdownAppearsBeforeFirstRow(){
-        Timetable t=timetable();ZonedDateTime now=at(t,THURSDAY,21,0);
+    @Test public void tomorrowCountdownDisplaysTomorrowsActualTime(){
+        Timetable t=timetable();t.days.get(FRIDAY)[1]="06:19";t.days.get(FRIDAY)[2]="06:31";
+        ZonedDateTime now=at(t,THURSDAY,21,0);
         Dashboard.Next a=Dashboard.next(t,now,false),i=Dashboard.next(t,now,true);
-        assertEquals(0,Dashboard.remainingRow(a,i,now.toLocalDate()));
-        assertEquals("Fajr 9h17m +1d",Dashboard.remainingText(a,i,now));
-        assertEquals("Fajr 9h30m +1d",Dashboard.remainingText(i,a,now));
+        assertEquals("(T-9h19m +1d) 6:19 AM",Dashboard.prayerCell(t,THURSDAY,0,false,false,a,now).display());
+        assertEquals("(T-9h31m +1d) 6:31 AM",Dashboard.prayerCell(t,THURSDAY,0,true,false,i,now).display());
     }
-    @Test public void fridayCountdownIdentifiesSecondKhutbah(){
-        Timetable t=timetable();ZonedDateTime now=at(t,FRIDAY,13,1);
-        Dashboard.Next a=Dashboard.next(t,now,false),i=Dashboard.next(t,now,true);
-        assertEquals(2,Dashboard.remainingRow(a,i,now.toLocalDate()));
-        assertEquals("J2 1h14m",Dashboard.remainingText(i,a,now));
+    @Test public void fridayCountdownPrecedesSpecificKhutbah(){
+        Timetable t=timetable();
+        ZonedDateTime before=at(t,FRIDAY,12,0);
+        Dashboard.Next first=Dashboard.next(t,before,true);
+        assertEquals("(T-1h00m) 1:00/2:15 PM",Dashboard.prayerCell(t,FRIDAY,2,true,false,first,before).display());
+        ZonedDateTime now=at(t,FRIDAY,13,1);
+        Dashboard.Next i=Dashboard.next(t,now,true);
+        assertEquals("1:00/(T-1h14m) 2:15 PM",Dashboard.prayerCell(t,FRIDAY,2,true,false,i,now).display());
+        assertEquals("13:00/(T-1h14m) 14:15",Dashboard.prayerCell(t,FRIDAY,2,true,true,i,now).display());
+    }
+    @Test public void noUpcomingEventDoesNotAddCountdown(){
+        Timetable t=timetable();LocalDate saturday=FRIDAY.plusDays(1);
+        ZonedDateTime now=at(t,saturday,21,0);
+        Dashboard.Next a=Dashboard.next(t,now,false);
+        assertEquals("6:17 AM",Dashboard.prayerCell(t,saturday,0,false,false,a,now).display());
     }
     @Test public void shiftUses25UniquePositionsAndPreservesSize(){
         java.util.Set<String> seen=new java.util.HashSet<>();
